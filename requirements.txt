@@ -1,0 +1,19 @@
+Flask>=3.0.0
+Flask-Cors>=4.0.0
+Flask-SQLAlchemy>=3.1.0
+SQLAlchemy>=2.0.0
+PyMySQL>=1.1.0
+python-dotenv>=1.0.0
+
+firebase-admin>=6.2.0
+
+tensorflow-cpu>=2.15.0; sys_platform == 'linux'
+tensorflow>=2.10.0; sys_platform != 'linux'
+Pillow>=10.0.0
+numpy>=1.24.0
+
+reportlab>=4.0.0
+
+requests>=2.31.0
+
+gunicorn>=21.2.0; sys_platform == 'linux'

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administrator Login - TAR UMT Admin Dashboard</title>
+    <meta name="description"
+        content="Administrator Login & Password Reset Screen for TAR UMT System Management & Intelligence Module.">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modules.css') }}">
+    <style>
+        /* Hide browser-native password reveal button (Edge / Chrome) */
+        input[type="password"]::-ms-reveal,
+        input[type="password"]::-ms-clear,
+        input[type="password"]::-webkit-contacts-auto-fill-button,
+        input[type="password"]::-webkit-credentials-auto-fill-button {
+            display: none !important;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .login-card {
+            background: var(--bg-glass-card);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-glass-glow);
+            border-radius: 20px;
+            width: 100%;
+            max-width: 440px;
+            padding: 36px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+        }
+
+        .brand-logo-card {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px auto;
+        }
+
+        .brand-logo-card img {
+            max-width: 180px;
+            height: auto;
+            object-fit: contain;
+        }
+
+        .password-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .password-wrapper .form-control {
+            width: 100%;
+            padding-right: 42px;
+        }
+
+        .pwd-toggle-btn {
+            position: absolute;
+            right: 12px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 0;
+            display: none;
+            color: var(--text-muted, #8899aa);
+            transition: color 0.2s, opacity 0.2s;
+            line-height: 1;
+        }
+
+        .pwd-toggle-btn:hover {
+            color: var(--accent-cyan, #22d3ee);
+        }
+
+        .pwd-toggle-btn svg {
+            width: 18px;
+            height: 18px;
+            display: block;
+            pointer-events: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="login-card">
+        <div class="brand-logo-card">
+            <img src="{{ url_for('static', filename='images/tarumt_logo.png') }}" alt="TAR UMT Logo">
+        </div>
+        <h2 style="font-family: var(--font-heading); text-align: center; font-size: 1.35rem; margin-bottom: 28px;">TAR
+            UMT Administrative Management Portal</h2>
+
+        <form id="login-form">
+            <div class="form-group">
+                <label>Administrator Email Address</label>
+                <input type="email" id="email" class="form-control" placeholder="admin@tarumt.edu.my" required>
+            </div>
+
+            <div class="form-group">
+                <label>Password</label>
+                <div class="password-wrapper">
+                    <input type="password" id="password" class="form-control" placeholder="••••••••" required
+                        oninput="handlePwdInput(this)">
+                    <button type="button" id="pwd-toggle" class="pwd-toggle-btn" onclick="togglePassword()"
+                        tabindex="-1" aria-label="Toggle password visibility">
+
+                        <svg id="pwd-eye-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; align-items:center; margin-bottom: 24px;">
+                <a href="#" style="font-size: 0.78rem; color: var(--accent-cyan); text-decoration:none;"
+                    onclick="openResetModal(event)">Forgot Password?</a>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 12px;">
+                Sign In
+            </button>
+        </form>
+    </div>
+
+    <div id="reset-password-modal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Reset Password</h3>
+                <button class="modal-close" onclick="closeResetModal()">&times;</button>
+            </div>
+            <p style="color: var(--text-muted); font-size: 0.82rem; margin-bottom: 16px;">
+                Enter your registered institutional email. A secure password reset link will be sent to your inbox.
+            </p>
+            <form id="reset-password-form">
+                <div class="form-group">
+                    <label>Registered Account Email</label>
+                    <input type="email" id="reset-email" class="form-control" placeholder="admin@tarumt.edu.my"
+                        required>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap: 12px; margin-top: 20px;">
+                    <button type="button" class="btn btn-secondary" onclick="closeResetModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Send Reset Link</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="center-login-modal" class="center-modal-overlay">
+        <div class="center-modal-box">
+            <div id="center-modal-icon-box" class="center-modal-icon error">
+                <svg id="center-modal-icon-svg" width="28" height="28" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+            </div>
+            <h3 id="center-modal-title" class="center-modal-title">Notification</h3>
+            <p id="center-modal-message" class="center-modal-message">Notification message details...</p>
+
+            <div id="login-progress-wrap" style="display: none; margin-top: 20px; width: 100%;">
+                <div
+                    style="width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden;">
+                    <div id="login-progress-bar"
+                        style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent-primary), var(--accent-cyan)); border-radius: 999px; transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);">
+                    </div>
+                </div>
+                <div
+                    style="font-size: 0.78rem; color: var(--accent-cyan); text-align: center; margin-top: 8px; font-weight: 500;">
+                    Loading dashboard...
+                </div>
+            </div>
+
+            <button id="center-modal-btn" type="button" class="btn btn-primary"
+                style="width: 100%; justify-content: center; margin-top: 20px;" onclick="closeCenterLoginModal()">
+                Close
+            </button>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script>window._firebaseClientUrl = "{{ url_for('static', filename='js/firebase-client.js') }}";</script>
+    <script src="{{ url_for('static', filename='js/api.js') }}?v=ai_2.7"></script>
+    <script src="{{ url_for('static', filename='js/auth.js') }}?v=ai_2.7"></script>
+    <script>
+        function openResetModal(e) {
+            if (e) e.preventDefault();
+            document.getElementById('reset-password-modal').classList.add('active');
+        }
+        function closeResetModal() {
+            document.getElementById('reset-password-modal').classList.remove('active');
+        }
+
+        function showCenterLoginModal(title, message, isSuccess = false) {
+            const modal = document.getElementById('center-login-modal');
+            const iconBox = document.getElementById('center-modal-icon-box');
+            const iconSvg = document.getElementById('center-modal-icon-svg');
+            const titleEl = document.getElementById('center-modal-title');
+            const msgEl = document.getElementById('center-modal-message');
+            const btn = document.getElementById('center-modal-btn');
+            const progressWrap = document.getElementById('login-progress-wrap');
+            const progressBar = document.getElementById('login-progress-bar');
+
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+
+            if (isSuccess) {
+                iconBox.className = 'center-modal-icon success';
+                iconSvg.innerHTML = `<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>`;
+                if (btn) btn.style.display = 'none';
+                if (progressWrap) progressWrap.style.display = 'block';
+                if (progressBar) {
+                    progressBar.style.width = '0%';
+                    setTimeout(() => {
+                        progressBar.style.width = '100%';
+                    }, 50);
+                }
+                // Automatically enter dashboard when loading bar finishes
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 1300);
+            } else {
+                iconBox.className = 'center-modal-icon error';
+                iconSvg.innerHTML = `<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>`;
+                if (btn) btn.style.display = 'flex';
+                if (progressWrap) progressWrap.style.display = 'none';
+            }
+
+            modal.classList.add('active');
+        }
+
+        function closeCenterLoginModal() {
+            const modal = document.getElementById('center-login-modal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        function handlePwdInput(input) {
+            const btn = document.getElementById('pwd-toggle');
+            if (!btn) return;
+            btn.style.display = input.value.length > 0 ? 'flex' : 'none';
+        }
+
+        const PWD_ICON_SHOW = `<path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>`;
+        const PWD_ICON_HIDE = `<path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0 1 12 19c-4.477 0-8.268-2.943-9.542-7a9.97 9.97 0 0 1 2.563-4.318M6.634 6.634A9.956 9.956 0 0 1 12 5c4.477 0 8.268 2.943 9.542 7a9.966 9.966 0 0 1-4.177 5.194M3 3l18 18"/>`;
+
+        function togglePassword() {
+            const input = document.getElementById('password');
+            const icon = document.getElementById('pwd-eye-icon');
+            if (!input || !icon) return;
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            icon.innerHTML = isHidden ? PWD_ICON_HIDE : PWD_ICON_SHOW;
+        }
+    </script>
+</body>
+
+</html>

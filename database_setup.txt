@@ -1,0 +1,399 @@
+-- ============================================================================
+-- TAR UMT System Management & Intelligence Module - Local Database Setup Script
+-- ============================================================================
+-- Usage (MySQL CLI):        mysql -u root -p < database_setup.txt
+-- Usage (MySQL Workbench):  File -> Open SQL Script -> Select All -> Execute
+-- ============================================================================
+
+CREATE DATABASE IF NOT EXISTS `tarumt_fyp_db`
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+USE `tarumt_fyp_db`;
+
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- ============================================================================
+-- 1. TABLE DEFINITIONS (Schema)
+-- ============================================================================
+
+DROP TABLE IF EXISTS `admin_activity_logs`;
+CREATE TABLE `admin_activity_logs` (
+  `log_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `user_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `admin_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `admin_role` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `action_type` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`log_id`),
+  KEY `fk_logs_user` (`user_id`),
+  CONSTRAINT `fk_admin_activity_logs_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_logs_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `attendance_sessions`;
+CREATE TABLE `attendance_sessions` (
+  `session_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `slot_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `staff_user_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `session_date` date NOT NULL,
+  `attendance_code` varchar(6) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` datetime DEFAULT NULL,
+  `expires_at` datetime DEFAULT NULL,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  PRIMARY KEY (`session_id`),
+  KEY `slot_id` (`slot_id`),
+  KEY `staff_user_id` (`staff_user_id`),
+  CONSTRAINT `attendance_sessions_ibfk_1` FOREIGN KEY (`slot_id`) REFERENCES `timetable_slots` (`slot_id`) ON DELETE CASCADE,
+  CONSTRAINT `attendance_sessions_ibfk_2` FOREIGN KEY (`staff_user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `forum_comments`;
+CREATE TABLE `forum_comments` (
+  `comment_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `post_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `parent_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `content` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `user_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `author_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `is_anonymous` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`comment_id`),
+  KEY `post_id` (`post_id`),
+  KEY `user_id` (`user_id`),
+  CONSTRAINT `forum_comments_ibfk_1` FOREIGN KEY (`post_id`) REFERENCES `forum_posts` (`post_id`) ON DELETE CASCADE,
+  CONSTRAINT `forum_comments_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `forum_images`;
+CREATE TABLE `forum_images` (
+  `image_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Formatted Forum Image ID (e.g. IMG000000001)',
+  `post_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Associated forum post ID',
+  `comment_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Associated forum comment ID',
+  `image_url` longtext COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Image URL or base64 data',
+  `display_order` int NOT NULL DEFAULT '0',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`image_id`),
+  KEY `idx_forum_images_post` (`post_id`),
+  KEY `idx_forum_images_comment` (`comment_id`),
+  CONSTRAINT `fk_forum_images_comment` FOREIGN KEY (`comment_id`) REFERENCES `forum_comments` (`comment_id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_forum_images_post` FOREIGN KEY (`post_id`) REFERENCES `forum_posts` (`post_id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `forum_interactions`;
+CREATE TABLE `forum_interactions` (
+  `interaction_id` int NOT NULL AUTO_INCREMENT,
+  `user_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `post_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `category` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `interaction_type` enum('view','dwell','like','save','reply') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dwell_seconds` int DEFAULT '0',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`interaction_id`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_post` (`post_id`),
+  KEY `idx_user_cat` (`user_id`,`category`)
+) ENGINE=InnoDB AUTO_INCREMENT=120 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `forum_notifications`;
+CREATE TABLE `forum_notifications` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `notification_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `target_user_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sender_user_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sender_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `post_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `post_title` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `content` text COLLATE utf8mb4_unicode_ci,
+  `is_read` tinyint(1) DEFAULT '0',
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `notification_id` (`notification_id`),
+  KEY `idx_target_user` (`target_user_id`),
+  KEY `idx_created` (`created_at`)
+) ENGINE=InnoDB AUTO_INCREMENT=3176 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `forum_post_likes`;
+CREATE TABLE `forum_post_likes` (
+  `post_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `user_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`post_id`,`user_id`),
+  KEY `idx_user` (`user_id`),
+  CONSTRAINT `fk_fpl_post` FOREIGN KEY (`post_id`) REFERENCES `forum_posts` (`post_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_fpl_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `forum_posts`;
+CREATE TABLE `forum_posts` (
+  `post_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `title` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `content` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `user_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `author_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `category` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `is_anonymous` tinyint(1) NOT NULL DEFAULT '0',
+  `comments_count` int DEFAULT NULL,
+  `views` int NOT NULL DEFAULT '0',
+  `likes` int NOT NULL DEFAULT '0',
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`post_id`),
+  KEY `user_id` (`user_id`),
+  CONSTRAINT `forum_posts_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `forum_saved_posts`;
+CREATE TABLE `forum_saved_posts` (
+  `user_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `post_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`,`post_id`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_post` (`post_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `item_match_results`;
+CREATE TABLE `item_match_results` (
+  `match_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `lost_item_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `found_item_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `similarity_score` float NOT NULL,
+  `match_status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` datetime DEFAULT NULL,
+  `proof_image` longtext COLLATE utf8mb4_unicode_ci,
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`match_id`),
+  KEY `lost_item_id` (`lost_item_id`),
+  KEY `found_item_id` (`found_item_id`),
+  CONSTRAINT `item_match_results_ibfk_1` FOREIGN KEY (`lost_item_id`) REFERENCES `lost_found_items` (`item_id`) ON DELETE CASCADE,
+  CONSTRAINT `item_match_results_ibfk_2` FOREIGN KEY (`found_item_id`) REFERENCES `lost_found_items` (`item_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `leave_applications`;
+CREATE TABLE `leave_applications` (
+  `application_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `student_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `student_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `start_date` date NOT NULL,
+  `end_date` date NOT NULL,
+  `reason_category` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Medical',
+  `reason` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Pending',
+  `supporting_document` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `document_data` longtext COLLATE utf8mb4_unicode_ci,
+  `admin_remarks` text COLLATE utf8mb4_unicode_ci,
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`application_id`),
+  KEY `idx_leave_student` (`student_id`),
+  KEY `idx_leave_dates` (`start_date`,`end_date`),
+  KEY `idx_leave_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `lost_found_images`;
+CREATE TABLE `lost_found_images` (
+  `image_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Formatted Lost & Found Image ID (e.g. LFIMG00000001)',
+  `item_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Associated lost/found item ID',
+  `image_url` longtext COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Image URL or base64 data',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`image_id`),
+  KEY `idx_lf_images_item` (`item_id`),
+  CONSTRAINT `fk_lf_images_item` FOREIGN KEY (`item_id`) REFERENCES `lost_found_items` (`item_id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `lost_found_items`;
+CREATE TABLE `lost_found_items` (
+  `item_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `user_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `item_type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `title` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `category` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `location` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `date_reported` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `matched_item_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`item_id`),
+  KEY `matched_item_id` (`matched_item_id`),
+  KEY `idx_lf_user` (`user_id`),
+  CONSTRAINT `fk_lostfound_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `lost_found_items_ibfk_1` FOREIGN KEY (`matched_item_id`) REFERENCES `lost_found_items` (`item_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `replacement_class_requests`;
+CREATE TABLE `replacement_class_requests` (
+  `request_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `user_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `slot_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `week_number` int DEFAULT '1',
+  `staff_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `course_code` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `course_name` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `class_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT 'Lecture',
+  `original_date` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `original_time` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `replacement_date` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `replacement_time` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `venue` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `reason` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `reviewed_by` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `remarks` text COLLATE utf8mb4_unicode_ci,
+  `supporting_document` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `pdf_document` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `document_url` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `document_data` longtext COLLATE utf8mb4_unicode_ci,
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`request_id`),
+  KEY `user_id` (`user_id`),
+  KEY `fk_rc_slot` (`slot_id`),
+  CONSTRAINT `fk_rc_slot` FOREIGN KEY (`slot_id`) REFERENCES `timetable_slots` (`slot_id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `replacement_class_requests_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `student_attendance_records`;
+CREATE TABLE `student_attendance_records` (
+  `record_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `slot_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `session_date` date NOT NULL,
+  `student_user_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `code_used` varchar(6) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `marked_at` datetime DEFAULT NULL,
+  `remark` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`record_id`),
+  KEY `slot_id` (`slot_id`),
+  KEY `student_user_id` (`student_user_id`),
+  CONSTRAINT `student_attendance_records_ibfk_1` FOREIGN KEY (`slot_id`) REFERENCES `timetable_slots` (`slot_id`) ON DELETE CASCADE,
+  CONSTRAINT `student_attendance_records_ibfk_2` FOREIGN KEY (`student_user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `student_timetable_enrolments`;
+CREATE TABLE `student_timetable_enrolments` (
+  `enrolment_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `student_user_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `slot_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`enrolment_id`),
+  KEY `student_user_id` (`student_user_id`),
+  KEY `slot_id` (`slot_id`),
+  CONSTRAINT `student_timetable_enrolments_ibfk_1` FOREIGN KEY (`student_user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
+  CONSTRAINT `student_timetable_enrolments_ibfk_2` FOREIGN KEY (`slot_id`) REFERENCES `timetable_slots` (`slot_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `timetable_slots`;
+CREATE TABLE `timetable_slots` (
+  `slot_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `staff_user_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `day_of_week` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `time_slot` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `course_code` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `subject` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `class_group` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `room` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `type` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`slot_id`),
+  KEY `staff_user_id` (`staff_user_id`),
+  CONSTRAINT `timetable_slots_ibfk_1` FOREIGN KEY (`staff_user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `users`;
+CREATE TABLE `users` (
+  `user_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `firebase_uid` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `email` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `role` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `department` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `course` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `year` int DEFAULT NULL,
+  `semester` int DEFAULT NULL,
+  `batch` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `group` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `permissions` text COLLATE utf8mb4_unicode_ci,
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `email` (`email`),
+  UNIQUE KEY `firebase_uid` (`firebase_uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 2. SAMPLE SEED DATA (Test Accounts & Representative Records)
+-- ============================================================================
+
+-- Seed data for `users` (9 rows)
+INSERT INTO `users` (`user_id`, `firebase_uid`, `name`, `email`, `role`, `status`, `department`, `course`, `year`, `semester`, `batch`, `group`, `permissions`, `created_at`, `updated_at`) VALUES ('2500001', 'VRaTqYJNqtQzxKR6YGdsDJ11My23', 'Liew Je Yi', 'liewjy-wm23@student.tarc.edu.my', 'Student', 'active', 'Faculty of Computing and Information Technology (FOCS)', 'DFT', 3, 2, '202509', 'Group 1', 'STUDENT_ACCESS', '2026-11-21 04:04:02', '2026-11-21 04:04:02');
+INSERT INTO `users` (`user_id`, `firebase_uid`, `name`, `email`, `role`, `status`, `department`, `course`, `year`, `semester`, `batch`, `group`, `permissions`, `created_at`, `updated_at`) VALUES ('2500002', 'vyVhacXkt4THViYUduHnrYaIS993', 'Tan Wei Jie', 'tanwj-wm24@student.tarc.edu.my', 'Student', 'active', 'Faculty of Computing and Information Technology (FOCS)', 'RMM', 1, 2, '202506', 'Group 5', 'STUDENT_ACCESS', '2026-11-20 20:13:02', '2026-11-20 20:13:02');
+INSERT INTO `users` (`user_id`, `firebase_uid`, `name`, `email`, `role`, `status`, `department`, `course`, `year`, `semester`, `batch`, `group`, `permissions`, `created_at`, `updated_at`) VALUES ('2500003', 'yYchOM28swbzemZWkmynoeBcNWq2', 'Lim Jia Hao', 'limjh-wm24@student.tarc.edu.my', 'Student', 'active', 'Faculty of Applied Sciences (FOAS)', 'DAC', 2, 1, '202406', 'Group 2', 'STUDENT_ACCESS', '2026-11-20 20:13:02', '2026-11-20 20:13:02');
+INSERT INTO `users` (`user_id`, `firebase_uid`, `name`, `email`, `role`, `status`, `department`, `course`, `year`, `semester`, `batch`, `group`, `permissions`, `created_at`, `updated_at`) VALUES ('A0001', 'bhAPH17EmOOjI9UmSOtjZzDTiD22', 'System Super Administrator', 'wernisleong123@gmail.com', 'Super Admin', 'active', 'Department of Information Technology (ITD)', NULL, NULL, NULL, NULL, NULL, 'SUPERADMIN_ACCESS', '2026-11-20 19:42:31', '2026-11-20 19:42:31');
+INSERT INTO `users` (`user_id`, `firebase_uid`, `name`, `email`, `role`, `status`, `department`, `course`, `year`, `semester`, `batch`, `group`, `permissions`, `created_at`, `updated_at`) VALUES ('A0002', 'sA9rPLdgYVYY3WlQVzFdzo6wLgF3', 'Faculty Administrator', 'admin@tarc.edu.my', 'Admin', 'active', 'Faculty of Computing and Information Technology (FOCS)', NULL, NULL, NULL, NULL, NULL, 'ADMIN_ACCESS', '2026-11-20 19:42:31', '2026-12-04 22:08:41');
+INSERT INTO `users` (`user_id`, `firebase_uid`, `name`, `email`, `role`, `status`, `department`, `course`, `year`, `semester`, `batch`, `group`, `permissions`, `created_at`, `updated_at`) VALUES ('A0003', 'xXQbz05zC6ZsFtpjjloAMA9pPRn1', 'Super Administrator', 'superadmin@tarc.edu.my', 'Super Admin', 'active', 'Department of Information Technology (ITD)', NULL, NULL, NULL, NULL, NULL, 'SUPERADMIN_ACCESS', '2026-12-04 22:08:39', '2026-12-04 22:08:39');
+INSERT INTO `users` (`user_id`, `firebase_uid`, `name`, `email`, `role`, `status`, `department`, `course`, `year`, `semester`, `batch`, `group`, `permissions`, `created_at`, `updated_at`) VALUES ('S0001', 'QV9oOmH2JcP9NPdyUAx9LhY0Wc52', 'Liew Yi Ling', 'jeyiliew0217@gmail.com', 'Staff', 'active', 'Faculty of Computing and Information Technology (FOCS)', 'DFT', NULL, NULL, NULL, NULL, 'STAFF_ACCESS', '2026-11-20 20:09:28', '2026-11-20 20:09:28');
+INSERT INTO `users` (`user_id`, `firebase_uid`, `name`, `email`, `role`, `status`, `department`, `course`, `year`, `semester`, `batch`, `group`, `permissions`, `created_at`, `updated_at`) VALUES ('S0003', 'O802esCJtcaU487rMyPZWbCwqbj2', 'Dr. Sarah Lim Mei Fen', 'sarahlim@tarc.edu.my', 'Staff', 'active', 'Faculty of Applied Sciences (FOAS)', 'DSP', NULL, NULL, NULL, NULL, 'STAFF_ACCESS', '2026-11-20 20:13:02', '2026-11-20 20:13:02');
+INSERT INTO `users` (`user_id`, `firebase_uid`, `name`, `email`, `role`, `status`, `department`, `course`, `year`, `semester`, `batch`, `group`, `permissions`, `created_at`, `updated_at`) VALUES ('S0026', 'ZWOrqxHqMVUCWOJk9meQL5Zghh53', 'Ms. Cheryl Sim Wan Ting', 'cherylsim@tarc.edu.my', 'Staff', 'deactivated', 'Faculty of Computing and Information Technology (FOCS)', 'RSD', NULL, NULL, NULL, NULL, 'STAFF_ACCESS', '2026-11-20 20:13:02', '2026-11-21 15:18:07');
+
+-- Seed data for `timetable_slots` (8 rows)
+INSERT INTO `timetable_slots` (`slot_id`, `staff_user_id`, `day_of_week`, `time_slot`, `course_code`, `subject`, `class_group`, `room`, `type`, `created_at`, `updated_at`) VALUES ('SLOT001', 'S0001', 'Saturday', '14:00 - 16:00', 'AACS3013', 'Database Engineering', 'FOCS DFT Y3S2 (All Groups)', 'DK A', 'Lecture', '2026-11-20 22:46:01', '2026-11-21 09:36:56');
+INSERT INTO `timetable_slots` (`slot_id`, `staff_user_id`, `day_of_week`, `time_slot`, `course_code`, `subject`, `class_group`, `room`, `type`, `created_at`, `updated_at`) VALUES ('SLOT002', 'S0001', 'Monday', '09:00 - 11:00', 'AACS3064', 'Mobile Application Development', 'FOCS DFT Y3S2 (All Groups)', 'DK B', 'Lecture', '2026-11-20 22:46:01', '2026-11-21 09:36:56');
+INSERT INTO `timetable_slots` (`slot_id`, `staff_user_id`, `day_of_week`, `time_slot`, `course_code`, `subject`, `class_group`, `room`, `type`, `created_at`, `updated_at`) VALUES ('SLOT003', 'S0001', 'Tuesday', '10:00 - 12:00', 'AACS3073', 'Cloud Computing & Architecture', 'FOCS DFT Y3S2 (All Groups)', 'DK C', 'Lecture', '2026-11-20 22:46:01', '2026-11-21 09:36:57');
+INSERT INTO `timetable_slots` (`slot_id`, `staff_user_id`, `day_of_week`, `time_slot`, `course_code`, `subject`, `class_group`, `room`, `type`, `created_at`, `updated_at`) VALUES ('SLOT004', 'S0002', 'Wednesday', '14:00 - 16:00', 'AACS3083', 'Software Project Management', 'FOCS DFT Y3S2 (All Groups)', 'DK A', 'Lecture', '2026-11-20 22:46:01', '2026-11-21 09:36:57');
+INSERT INTO `timetable_slots` (`slot_id`, `staff_user_id`, `day_of_week`, `time_slot`, `course_code`, `subject`, `class_group`, `room`, `type`, `created_at`, `updated_at`) VALUES ('SLOT005', 'S0001', 'Saturday', '06:00 - 10:00', 'AACS3064', 'Mobile Application Development', 'FOCS DFT Y3S2 G1', 'Lab B201', 'Practical', '2026-11-20 22:46:01', '2026-11-21 09:36:57');
+INSERT INTO `timetable_slots` (`slot_id`, `staff_user_id`, `day_of_week`, `time_slot`, `course_code`, `subject`, `class_group`, `room`, `type`, `created_at`, `updated_at`) VALUES ('SLOT006', 'S0001', 'Monday', '13:00 - 14:00', 'AACS3013', 'Database Engineering', 'FOCS DFT Y3S2 G1', 'Room B104', 'Tutorial', '2026-11-20 22:46:01', '2026-11-21 09:36:57');
+INSERT INTO `timetable_slots` (`slot_id`, `staff_user_id`, `day_of_week`, `time_slot`, `course_code`, `subject`, `class_group`, `room`, `type`, `created_at`, `updated_at`) VALUES ('SLOT007', 'S0001', 'Tuesday', '14:00 - 17:00', 'AACS3013', 'Database Engineering', 'FOCS DFT Y3S2 G1', 'Lab B203', 'Practical', '2026-11-20 22:46:01', '2026-11-21 09:36:57');
+INSERT INTO `timetable_slots` (`slot_id`, `staff_user_id`, `day_of_week`, `time_slot`, `course_code`, `subject`, `class_group`, `room`, `type`, `created_at`, `updated_at`) VALUES ('SLOT008', 'S0001', 'Wednesday', '10:00 - 11:00', 'AACS3064', 'Mobile Application Development', 'FOCS DFT Y3S2 G1', 'Room B105', 'Tutorial', '2026-11-20 22:46:01', '2026-11-21 09:36:57');
+
+-- Seed data for `forum_posts` (4 rows)
+INSERT INTO `forum_posts` (`post_id`, `title`, `content`, `user_id`, `author_name`, `category`, `status`, `is_anonymous`, `comments_count`, `views`, `likes`, `created_at`, `updated_at`) VALUES ('F000000077', 'Test Automated Forum Post', 'Testing dynamic user ID resolution and sequential ID generation', '2500001', 'Liew Je Yi', 'General & Campus Life', 'hidden', 0, 2, 5, 0, '2026-11-23 03:33:08', '2026-12-02 20:59:11');
+INSERT INTO `forum_posts` (`post_id`, `title`, `content`, `user_id`, `author_name`, `category`, `status`, `is_anonymous`, `comments_count`, `views`, `likes`, `created_at`, `updated_at`) VALUES ('F000000078', 'im cooked', 'my supervisor is so strict', '2500003', 'Lim Jia Hao', 'Final Year Project (FYP)', 'hidden', 0, 0, 2, 0, '2026-11-23 09:04:52', '2026-11-24 04:09:46');
+INSERT INTO `forum_posts` (`post_id`, `title`, `content`, `user_id`, `author_name`, `category`, `status`, `is_anonymous`, `comments_count`, `views`, `likes`, `created_at`, `updated_at`) VALUES ('F000000079', 'How to Connect to Database', 'How to connect mySQL to RDS', '2500013', 'Yap Zi Hao', 'Final Year Project (FYP)', 'active', 0, 0, 1, 1, '2026-11-24 04:49:50', '2026-11-24 04:49:50');
+INSERT INTO `forum_posts` (`post_id`, `title`, `content`, `user_id`, `author_name`, `category`, `status`, `is_anonymous`, `comments_count`, `views`, `likes`, `created_at`, `updated_at`) VALUES ('F000000080', 'FYP', 'fyp', '2500001', 'Liew Je Yi', 'Academic', 'active', 0, 1, 0, 0, '2026-11-24 13:40:12', '2026-12-02 20:52:19');
+
+-- Seed data for `forum_comments` (1 rows)
+INSERT INTO `forum_comments` (`comment_id`, `post_id`, `parent_id`, `content`, `user_id`, `author_name`, `status`, `is_anonymous`, `created_at`) VALUES ('C000000085', 'F000000077', NULL, 'Test Comment', '2500001', 'Liew Je Yi', 'active', 0, '2026-11-23 08:33:59');
+
+-- Seed data for `replacement_class_requests` (5 rows)
+INSERT INTO `replacement_class_requests` (`request_id`, `user_id`, `slot_id`, `week_number`, `staff_name`, `course_code`, `course_name`, `class_type`, `original_date`, `original_time`, `replacement_date`, `replacement_time`, `venue`, `reason`, `status`, `reviewed_by`, `remarks`, `supporting_document`, `pdf_document`, `document_url`, `document_data`, `created_at`, `updated_at`) VALUES ('REQ0000047', '2500001', 'SLOT001', 5, 'Teaching Staff', 'BACS3013', 'Database Engineering', 'Lecture', '2026-11-21', '14:00 - 16:00', '2026-11-28', '14:00 - 16:00', 'DK A', 'Event Leave', 'Rejected', 'System Super Administrator', NULL, 'test.jpg', NULL, NULL, NULL, NULL, '2026-11-21 17:06:35');
+INSERT INTO `replacement_class_requests` (`request_id`, `user_id`, `slot_id`, `week_number`, `staff_name`, `course_code`, `course_name`, `class_type`, `original_date`, `original_time`, `replacement_date`, `replacement_time`, `venue`, `reason`, `status`, `reviewed_by`, `remarks`, `supporting_document`, `pdf_document`, `document_url`, `document_data`, `created_at`, `updated_at`) VALUES ('REQ0000048', 'S0001', 'SLOT010', 4, 'Liew Yi Ling', 'AACS3073', 'Cloud Computing & Architecture', 'Lecture', '2026-11-27', '09:00 - 10:00', '2026-11-21', '17:00 - 18:00', 'Room B102', 'Leave', 'Approved', 'System Super Administrator', NULL, 'IMG_6dd9ca48-9d26-41be-894d-01b517c50375.jpg', NULL, NULL, NULL, NULL, '2026-11-21 17:11:51');
+INSERT INTO `replacement_class_requests` (`request_id`, `user_id`, `slot_id`, `week_number`, `staff_name`, `course_code`, `course_name`, `class_type`, `original_date`, `original_time`, `replacement_date`, `replacement_time`, `venue`, `reason`, `status`, `reviewed_by`, `remarks`, `supporting_document`, `pdf_document`, `document_url`, `document_data`, `created_at`, `updated_at`) VALUES ('REQ0000049', 'A0001', NULL, 1, 'System Support', 'BACS3013', 'Database Systems', 'Lecture', '2026-11-23', '09:00 - 11:00', '2026-11-25', '10:00 - 12:00', 'Block A-101', 'Test replacement', 'Pending', 'Unreviewed', NULL, 'test.jpg', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO `replacement_class_requests` (`request_id`, `user_id`, `slot_id`, `week_number`, `staff_name`, `course_code`, `course_name`, `class_type`, `original_date`, `original_time`, `replacement_date`, `replacement_time`, `venue`, `reason`, `status`, `reviewed_by`, `remarks`, `supporting_document`, `pdf_document`, `document_url`, `document_data`, `created_at`, `updated_at`) VALUES ('REQ0000050', 'S0001', 'SLOT008', 7, 'Liew Yi Ling', 'AACS3064', 'Mobile Application Development', 'Lecture', '2026-12-16', '10:00 - 11:00', '2026-12-16', '18:00 - 19:00', 'Room B105', 'Medical Appointment', 'Approved', 'System Super Administrator', NULL, 'IMG_39f6b207-c0b2-43dc-9658-d26d20525b79.jpg', NULL, NULL, NULL, NULL, '2026-11-24 05:08:08');
+INSERT INTO `replacement_class_requests` (`request_id`, `user_id`, `slot_id`, `week_number`, `staff_name`, `course_code`, `course_name`, `class_type`, `original_date`, `original_time`, `replacement_date`, `replacement_time`, `venue`, `reason`, `status`, `reviewed_by`, `remarks`, `supporting_document`, `pdf_document`, `document_url`, `document_data`, `created_at`, `updated_at`) VALUES ('REQ0000051', 'S0001', 'SLOT103', 4, 'Liew Yi Ling', 'AACS3073', 'Cloud Computing & Architecture', 'Lecture', '2026-11-24', '15:30 - 16:30', '2026-11-25', '20:00 - 21:00', 'Lab B204', 'sick', 'Approved', 'System Super Administrator', NULL, 'Timetable_Week4_2500001 (8).pdf', NULL, NULL, NULL, NULL, '2026-11-24 13:52:46');
+
+-- Seed data for `leave_applications` (5 rows)
+INSERT INTO `leave_applications` (`application_id`, `student_id`, `student_name`, `start_date`, `end_date`, `reason_category`, `reason`, `status`, `supporting_document`, `document_data`, `admin_remarks`, `created_at`, `updated_at`) VALUES ('LEAVE_2500001_20261121_070936_00001', '2500001', 'Liew Je Yi', '2026-11-20', '2026-11-20', 'Medical / Sick Leave (MC)', 'Not filling well', 'Approved', 'IMG_6dd9ca48-9d26-41be-894d-01b517c50375.jpg', NULL, '', '2026-11-21 07:09:36', '2026-11-21 07:17:49');
+INSERT INTO `leave_applications` (`application_id`, `student_id`, `student_name`, `start_date`, `end_date`, `reason_category`, `reason`, `status`, `supporting_document`, `document_data`, `admin_remarks`, `created_at`, `updated_at`) VALUES ('LEAVE_2500001_20261121_071257_00002', '2500001', 'Liew Je Yi', '2026-11-11', '2026-11-11', 'TAR UMT Official / Sports Activity', 'Company Visit', 'Rejected', 'IMG_91a0ef19-d0dd-4110-98fc-26e9de6b5693.jpg', NULL, '', '2026-11-21 07:12:58', '2026-11-21 07:19:20');
+INSERT INTO `leave_applications` (`application_id`, `student_id`, `student_name`, `start_date`, `end_date`, `reason_category`, `reason`, `status`, `supporting_document`, `document_data`, `admin_remarks`, `created_at`, `updated_at`) VALUES ('LEAVE_2500001_20261121_100033_00003', '2500001', 'Liew Je Yi', '2026-11-02', '2026-11-04', 'Medical / Sick Leave (MC)', 'Sick', 'Approved', 'IMG_6dd9ca48-9d26-41be-894d-01b517c50375.jpg', NULL, '', '2026-11-21 10:00:33', '2026-11-24 13:29:37');
+INSERT INTO `leave_applications` (`application_id`, `student_id`, `student_name`, `start_date`, `end_date`, `reason_category`, `reason`, `status`, `supporting_document`, `document_data`, `admin_remarks`, `created_at`, `updated_at`) VALUES ('LEAVE_2500001_20261121_151148_00004', '2500001', 'Liew Je Yi', '2026-11-28', '2026-11-28', 'Medical / Sick Leave (MC)', 'sick', 'Approved', 'IMG_6dd9ca48-9d26-41be-894d-01b517c50375.jpg', NULL, 'OK', '2026-11-21 15:11:48', '2026-11-21 15:34:45');
+INSERT INTO `leave_applications` (`application_id`, `student_id`, `student_name`, `start_date`, `end_date`, `reason_category`, `reason`, `status`, `supporting_document`, `document_data`, `admin_remarks`, `created_at`, `updated_at`) VALUES ('LEAVE_2500001_20261123_082458_00005', '2500001', 'Liew Je Yi', '2026-11-24', '2026-11-24', 'Medical / Sick Leave (MC)', 'Sick', 'Approved', '360_F_1414600144_Lsa07cCp7d9NJxBj8ugJnReTNOf2xcw1.jpg', NULL, '', '2026-11-23 08:24:58', '2026-11-23 08:25:27');
+
+-- Seed data for `lost_found_items` (5 rows)
+INSERT INTO `lost_found_items` (`item_id`, `user_id`, `item_type`, `title`, `category`, `description`, `location`, `date_reported`, `status`, `matched_item_id`, `created_at`, `updated_at`) VALUES ('LF00000074', '2500003', 'Found', 'silver bottle', 'Personal Belongings', 'silver bottle', 'tarumt', '2026-11-25', 'Pending', NULL, '2026-11-23 08:56:49', '2026-11-23 08:56:49');
+INSERT INTO `lost_found_items` (`item_id`, `user_id`, `item_type`, `title`, `category`, `description`, `location`, `date_reported`, `status`, `matched_item_id`, `created_at`, `updated_at`) VALUES ('LF00000075', 'A0001', 'Lost', 'Wallet', 'Personal Belongings', 'Wallet lost at library ground floor', 'Library', '2026-11-19', 'Pending', NULL, '2026-11-23 20:40:12', '2026-11-23 20:40:12');
+INSERT INTO `lost_found_items` (`item_id`, `user_id`, `item_type`, `title`, `category`, `description`, `location`, `date_reported`, `status`, `matched_item_id`, `created_at`, `updated_at`) VALUES ('LF00000083', '2500001', 'Lost', 'Mouse', 'Personal Belongings', 'Mouse', 'Block B', '2026-11-24', 'Pending', NULL, '2026-11-24 13:42:11', '2026-11-24 13:42:11');
+INSERT INTO `lost_found_items` (`item_id`, `user_id`, `item_type`, `title`, `category`, `description`, `location`, `date_reported`, `status`, `matched_item_id`, `created_at`, `updated_at`) VALUES ('LF00000084', '2500001', 'Found', 'Wallet', 'Personal Belongings', 'wallet', 'Arena', '2026-11-24', 'Closed', 'LF00000085', '2026-11-24 13:43:49', '2026-11-24 13:48:59');
+INSERT INTO `lost_found_items` (`item_id`, `user_id`, `item_type`, `title`, `category`, `description`, `location`, `date_reported`, `status`, `matched_item_id`, `created_at`, `updated_at`) VALUES ('LF00000085', 'S0001', 'Lost', 'wallet', 'Personal Belongings', 'wallet', 'Arena', '2026-11-24', 'Closed', 'LF00000084', '2026-11-24 13:45:30', '2026-11-24 13:48:59');
+
+-- Seed data for `admin_activity_logs` (8 rows)
+INSERT INTO `admin_activity_logs` (`log_id`, `user_id`, `admin_name`, `admin_role`, `action_type`, `description`, `created_at`) VALUES ('L0000000095', 'A0001', 'System Super Administrator', 'Super Admin', 'FORUM_MODERATION', 'Restored forum post ID #F000000080 (\'FYP\').', '2026-12-02 18:14:23');
+INSERT INTO `admin_activity_logs` (`log_id`, `user_id`, `admin_name`, `admin_role`, `action_type`, `description`, `created_at`) VALUES ('L0000000096', 'A0001', 'System Super Administrator', 'Super Admin', 'FORUM_MODERATION', 'Restored forum post ID #F000000077 (\'Test Automated Forum Post\').', '2026-12-02 20:50:57');
+INSERT INTO `admin_activity_logs` (`log_id`, `user_id`, `admin_name`, `admin_role`, `action_type`, `description`, `created_at`) VALUES ('L0000000097', 'A0001', 'System Super Administrator', 'Super Admin', 'FORUM_MODERATION', 'Hid forum post ID #F000000077 (\'Test Automated Forum Post\').', '2026-12-02 20:50:58');
+INSERT INTO `admin_activity_logs` (`log_id`, `user_id`, `admin_name`, `admin_role`, `action_type`, `description`, `created_at`) VALUES ('L0000000098', 'A0001', 'System Super Administrator', 'Super Admin', 'SYSTEM_EXPORT', 'Exported Lost & Found Management PDF Report.', '2026-12-02 22:19:10');
+INSERT INTO `admin_activity_logs` (`log_id`, `user_id`, `admin_name`, `admin_role`, `action_type`, `description`, `created_at`) VALUES ('L0000000099', 'A0001', 'System Super Administrator', 'Super Admin', 'SYSTEM_EXPORT', 'Exported Lost & Found Management PDF Report.', '2026-12-02 22:21:34');
+INSERT INTO `admin_activity_logs` (`log_id`, `user_id`, `admin_name`, `admin_role`, `action_type`, `description`, `created_at`) VALUES ('L0000000100', 'A0001', 'System Super Administrator', 'Super Admin', 'USER_UPDATE', 'Updated user account profile for Faculty Administrator (A0002).', '2026-12-02 22:32:00');
+INSERT INTO `admin_activity_logs` (`log_id`, `user_id`, `admin_name`, `admin_role`, `action_type`, `description`, `created_at`) VALUES ('L0000000101', 'A0001', 'System Super Administrator', 'Super Admin', 'USER_UPDATE', 'Updated user account profile for Faculty Administrator (A0002).', '2026-12-02 22:32:00');
+INSERT INTO `admin_activity_logs` (`log_id`, `user_id`, `admin_name`, `admin_role`, `action_type`, `description`, `created_at`) VALUES ('L0000000102', 'A0001', 'System Super Administrator', 'Super Admin', 'USER_UPDATE', 'Updated user account profile for Faculty Administrator (A0002).', '2026-12-02 23:06:03');
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- End of database_setup.txt

@@ -1,0 +1,17 @@
+# Secrets & credentials
+.env
+firebase-credentials.json
+*.pem
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+
+# IDE & OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // =========================================================================
+    // 1. USERS COLLECTION (Strict Least-Privilege Access Control)
+    // =========================================================================
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (
+        request.auth.uid == userId ||
+        (resource != null && resource.data.firebase_uid == request.auth.uid) ||
+        (resource != null && resource.data.email != null && resource.data.email == request.auth.token.email)
+      );
+      allow write: if false;
+    }
+
+    // =========================================================================
+    // 2. FORUM MANAGEMENT (Preserve Mobile App & Web functionality)
+    // =========================================================================
+    match /forum_posts/{postId} {
+      allow read: if true;
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    match /forum_comments/{commentId} {
+      allow read: if true;
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    match /user_notification_state/{userId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /forum_notifications/{notifId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // =========================================================================
+    // 3. REPLACEMENT CLASS REQUESTS (Preserve Mobile App & Web functionality)
+    // =========================================================================
+    match /replacement_class_requests/{requestId} {
+      allow read: if true;
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // =========================================================================
+    // 4. STUDENT LEAVE APPLICATIONS (Preserve Mobile App & Web functionality)
+    // =========================================================================
+    match /leave_applications/{applicationId} {
+      allow read: if true;
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // =========================================================================
+    // 5. LOST & FOUND (Items, Matches & Real-Time Chat)
+    // =========================================================================
+    match /lost_found_items/{itemId} {
+      allow read: if true;
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Primary Real-Time Chat Collection
+    match /lost_found_chats/{messageId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Match Metadata & Subcollection Messages (Compatibility)
+    match /lost_found_matches/{matchId} {
+      allow read, write: if isAuthenticated();
+      match /messages/{messageId} {
+        allow read, write: if isAuthenticated();
+      }
+    }
+
+    match /matches/{matchId} {
+      allow read, write: if isAuthenticated();
+      match /messages/{messageId} {
+        allow read, write: if isAuthenticated();
+      }
+    }
+
+    // =========================================================================
+    // 6. AUDIT & ACTIVITY LOGS (Web Admin Dashboard Real-time Notifications)
+    // =========================================================================
+    match /admin_activity_logs/{logId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // =========================================================================
+    // 7. ADMIN NOTIFICATIONS & PREFERENCES (Strict Least-Privilege)
+    // =========================================================================
+    match /admin_user_data/{userId} {
+      allow read: if isAuthenticated() && (
+        request.auth.uid == userId ||
+        (resource != null && resource.data.firebase_uid == request.auth.uid) ||
+        (resource != null && resource.data.email != null && resource.data.email == request.auth.token.email)
+      );
+      allow write: if false;
+    }
+
+    // =========================================================================
+    // 8. DEFAULT CATCH-ALL
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
